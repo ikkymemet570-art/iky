@@ -1,0 +1,329 @@
+name: Build Ikky Pengeluaran APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Terima lisensi Android SDK
+        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
+
+      - name: Buat proyek dan build APK
+        run: |
+          set -e
+          mkdir -p ikky && cd ikky
+          cat > settings.gradle <<'ENDOFFILE'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "Ikky Pengeluaran"
+          include ':app'
+          ENDOFFILE
+          cat > build.gradle <<'ENDOFFILE'
+          plugins {
+              id 'com.android.application' version '8.5.2' apply false
+          }
+          ENDOFFILE
+          cat > gradle.properties <<'ENDOFFILE'
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          ENDOFFILE
+          mkdir -p app
+          cat > app/build.gradle <<'ENDOFFILE'
+          plugins {
+              id 'com.android.application'
+          }
+
+          android {
+              namespace 'com.ikky.pengeluaran'
+              compileSdk 34
+
+              defaultConfig {
+                  applicationId "com.ikky.pengeluaran"
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 1
+                  versionName "1.0"
+              }
+
+              buildTypes {
+                  release {
+                      minifyEnabled false
+                  }
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_1_8
+                  targetCompatibility JavaVersion.VERSION_1_8
+              }
+          }
+          ENDOFFILE
+          mkdir -p app/src/main
+          cat > app/src/main/AndroidManifest.xml <<'ENDOFFILE'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <application
+                  android:allowBackup="true"
+                  android:icon="@drawable/ic_launcher"
+                  android:label="@string/app_name"
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:windowSoftInputMode="adjustResize"
+                      android:configChanges="orientation|screenSize|keyboardHidden">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          ENDOFFILE
+          mkdir -p app/src/main/java/com/ikky/pengeluaran
+          cat > app/src/main/java/com/ikky/pengeluaran/MainActivity.java <<'ENDOFFILE'
+          package com.ikky.pengeluaran;
+
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+
+          public class MainActivity extends Activity {
+              private WebView webView;
+
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  webView = new WebView(this);
+                  setContentView(webView);
+
+                  WebSettings s = webView.getSettings();
+                  s.setJavaScriptEnabled(true);
+                  s.setDomStorageEnabled(true);
+
+                  webView.setWebViewClient(new WebViewClient());
+                  if (savedInstanceState != null) {
+                      webView.restoreState(savedInstanceState);
+                  } else {
+                      webView.loadUrl("file:///android_asset/index.html");
+                  }
+              }
+
+              @Override
+              protected void onSaveInstanceState(Bundle outState) {
+                  super.onSaveInstanceState(outState);
+                  webView.saveState(outState);
+              }
+          }
+          ENDOFFILE
+          mkdir -p app/src/main/res/values
+          cat > app/src/main/res/values/strings.xml <<'ENDOFFILE'
+          <resources>
+              <string name="app_name">Ikky Pengeluaran</string>
+          </resources>
+          ENDOFFILE
+          mkdir -p app/src/main/res/drawable
+          cat > app/src/main/res/drawable/ic_launcher.xml <<'ENDOFFILE'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path android:fillColor="#26231D" android:pathData="M0,0h108v108h-108z" />
+              <path android:fillColor="#FFFAF1" android:pathData="M22,32h64v46h-64z" />
+              <path android:fillColor="#C2562F" android:pathData="M22,32h64v12h-64z" />
+              <path android:fillColor="#2F6B4F" android:pathData="M30,56h30v6h-30z" />
+              <path android:fillColor="#7B7468" android:pathData="M30,66h20v6h-20z" />
+              <path android:fillColor="#C2562F" android:pathData="M66,54a10,10 0 1,0 0.1,0z" />
+          </vector>
+          ENDOFFILE
+          mkdir -p app/src/main/assets
+          cat > app/src/main/assets/index.html <<'ENDOFFILE'
+          <!DOCTYPE html>
+          <html lang="id">
+          <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+          <title>Ikky Pengeluaran</title>
+          <meta name="claude:search" content="Pencatat pengeluaran dan pemasukan harian dalam rupiah. Catat transaksi, lihat saldo dan ringkasan per bulan, serta rincian per kategori. Data tersimpan di perangkat. Mirip aplikasi buku kas atau money tracker sederhana.">
+          <style>
+          :root{--bg:#f4efe6;--card:#fffaf1;--ink:#26231d;--mute:#7b7468;--line:#e3dccd;--out:#c2562f;--in:#2f6b4f;--onink:#fffaf1;
+            box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+          @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#181612;--card:#221f19;--ink:#f1ebdd;--mute:#9a9283;--line:#36302a;--out:#e3835c;--in:#6fbf94;--onink:#181612}}
+          :root[data-theme="dark"]{--bg:#181612;--card:#221f19;--ink:#f1ebdd;--mute:#9a9283;--line:#36302a;--out:#e3835c;--in:#6fbf94;--onink:#181612}
+          html{scroll-padding-top:env(safe-area-inset-top,0px)}
+          *{box-sizing:border-box}
+          body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums}
+          #app{max-width:480px;margin:0 auto;padding:12px 16px 110px}
+          .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+          .top h1{font-size:18px;margin:0;text-transform:capitalize}
+          .nav{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:22px;cursor:pointer}
+          .sum{background:var(--ink);color:var(--onink);border-radius:20px;padding:20px;margin-bottom:14px}
+          .lbl{font-size:13px;opacity:.7}
+          .bal{font-size:34px;font-weight:700;margin:4px 0 16px;overflow-wrap:anywhere}
+          .split{display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:13px}
+          .split b{display:block;font-size:16px;margin-top:2px}
+          .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+          .dot.in{background:#6fbf94}.dot.out{background:#e3835c}
+          .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:14px}
+          h2{font-size:14px;margin:0 0 10px;color:var(--mute);font-weight:600}
+          .cat{margin-bottom:10px}.cat:last-child{margin-bottom:0}
+          .row{display:flex;justify-content:space-between;gap:12px;align-items:center;font-size:14px}
+          .bar{height:6px;border-radius:3px;background:var(--line);margin-top:5px;overflow:hidden}
+          .bar i{display:block;height:100%;background:var(--out);border-radius:3px}
+          .day{font-size:12px;color:var(--mute);margin:14px 0 6px;text-transform:capitalize}
+          .item{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:6px;cursor:pointer}
+          .nm{font-weight:600;font-size:15px;overflow-wrap:anywhere}
+          .sub{font-size:12px;color:var(--mute);margin-top:2px}
+          .amt{font-weight:700;white-space:nowrap}
+          .amt.out{color:var(--out)}.amt.in{color:var(--in)}
+          .del{margin-top:10px;width:100%;padding:10px;border-radius:10px;border:1px solid var(--out);background:transparent;color:var(--out);font-weight:600;font-size:14px;cursor:pointer}
+          .empty{text-align:center;color:var(--mute);padding:28px 0;line-height:1.6}
+          .fab{position:fixed;right:max(18px,calc(50% - 222px));bottom:calc(18px + env(safe-area-inset-bottom,0px));width:58px;height:58px;border-radius:50%;border:0;background:var(--out);color:#fff;font-size:32px;line-height:1;box-shadow:0 6px 16px rgba(0,0,0,.25);cursor:pointer}
+          #sheet .scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:5}
+          #sheet .panel{position:fixed;left:0;right:0;bottom:0;max-width:480px;margin:0 auto;background:var(--card);border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));max-height:92vh;overflow-y:auto;z-index:6}
+          .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--bg);padding:4px;border-radius:12px;margin-bottom:6px}
+          .seg button{border:0;background:transparent;color:var(--mute);padding:10px;border-radius:9px;font-weight:600;font-size:14px;cursor:pointer}
+          .seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+          .seg button.on.out{color:var(--out)}.seg button.on.in{color:var(--in)}
+          label{display:block;font-size:12px;color:var(--mute);margin:12px 0 5px}
+          input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:16px}
+          #f-amt{font-size:24px;font-weight:700}
+          .chips{display:flex;flex-wrap:wrap;gap:6px}
+          .chip{border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 12px;border-radius:20px;font-size:13px;cursor:pointer}
+          .chip.on{background:var(--ink);color:var(--onink);border-color:var(--ink)}
+          .err{color:var(--out);font-size:13px;min-height:18px;margin-top:8px}
+          .save{width:100%;margin-top:6px;padding:14px;border:0;border-radius:12px;background:var(--ink);color:var(--onink);font-size:16px;font-weight:700;cursor:pointer}
+          button:focus-visible,input:focus-visible{outline:3px solid var(--out);outline-offset:2px}
+          </style>
+          </head>
+          <body>
+          <main id="app"></main>
+          <div id="sheet"></div>
+          <script>
+          (function(){
+          var KEY="ikky_pengeluaran_v1", tx=[];
+          var CATS={out:["Makan","Transport","Belanja","Tagihan","Hiburan","Kesehatan","Lainnya"],in:["Gaji","Kiriman","Lainnya"]};
+          var now=new Date(), ym={y:now.getFullYear(),m:now.getMonth()};
+          var form={open:false}, sel=null, armed=null;
+          var app=document.getElementById("app"), sheet=document.getElementById("sheet");
+
+          function load(){try{var r=localStorage.getItem(KEY);tx=r?JSON.parse(r):[];if(!Array.isArray(tx))tx=[];}catch(e){tx=[];}}
+          function save(){try{localStorage.setItem(KEY,JSON.stringify(tx));}catch(e){}}
+          function pad(n){return n<10?"0"+n:""+n;}
+          function today(){var d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
+          function rp(n){return "Rp "+Math.round(n).toLocaleString("id-ID");}
+          function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+
+          function render(){
+            var mk=ym.y+"-"+pad(ym.m+1);
+            var list=tx.filter(function(t){return t.date.slice(0,7)===mk;}).sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:b.id-a.id;});
+            var inc=0,out=0,by={};
+            list.forEach(function(t){if(t.type==="in")inc+=t.amount;else{out+=t.amount;by[t.cat]=(by[t.cat]||0)+t.amount;}});
+            var bal=inc-out;
+            var label=new Date(ym.y,ym.m,1).toLocaleDateString("id-ID",{month:"long",year:"numeric"});
+            var h='<header class="top"><button class="nav" data-a="prev" aria-label="Bulan sebelumnya">‹</button><h1>'+label+'</h1><button class="nav" data-a="next" aria-label="Bulan berikutnya">›</button></header>';
+            h+='<section class="sum"><div class="lbl">Saldo bulan ini</div><div class="bal">'+(bal<0?"−":"")+rp(Math.abs(bal))+'</div><div class="split"><div><span class="dot in"></span>Masuk<b>'+rp(inc)+'</b></div><div><span class="dot out"></span>Keluar<b>'+rp(out)+'</b></div></div></section>';
+            var keys=Object.keys(by).sort(function(a,b){return by[b]-by[a];});
+            if(keys.length){
+              h+='<section class="card"><h2>Pengeluaran per kategori</h2>';
+              keys.forEach(function(k){h+='<div class="cat"><div class="row"><span>'+esc(k)+'</span><span>'+rp(by[k])+'</span></div><div class="bar"><i style="width:'+(by[k]/out*100).toFixed(1)+'%"></i></div></div>';});
+              h+='</section>';
+            }
+            h+='<section><h2>Transaksi</h2>';
+            if(!list.length)h+='<p class="empty">Belum ada catatan bulan ini.<br>Tekan tombol + untuk mulai mencatat.</p>';
+            var last="";
+            list.forEach(function(t){
+              if(t.date!==last){last=t.date;h+='<div class="day">'+new Date(t.date+"T00:00:00").toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long"})+'</div>';}
+              var open=sel===t.id;
+              var sub=t.note?t.cat:(t.type==="in"?"Pemasukan":"Pengeluaran");
+              h+='<div class="item" data-id="'+t.id+'"><div class="row"><div><div class="nm">'+esc(t.note||t.cat)+'</div><div class="sub">'+esc(sub)+'</div></div><div class="amt '+t.type+'">'+(t.type==="in"?"+":"−")+rp(t.amount)+'</div></div>'+(open?'<button class="del" data-a="del" data-id="'+t.id+'">'+(armed===t.id?"Yakin hapus?":"Hapus")+'</button>':'')+'</div>';
+            });
+            h+='</section><button class="fab" data-a="add" aria-label="Catat transaksi">+</button>';
+            app.innerHTML=h;
+          }
+
+          function renderSheet(){
+            if(!form.open){sheet.innerHTML="";return;}
+            var h='<div class="scrim" data-a="close"></div><div class="panel"><div class="seg"><button data-a="type" data-v="out" class="'+(form.type==="out"?"on out":"")+'">Pengeluaran</button><button data-a="type" data-v="in" class="'+(form.type==="in"?"on in":"")+'">Pemasukan</button></div>';
+            h+='<label for="f-amt">Jumlah (Rp)</label><input id="f-amt" inputmode="numeric" autocomplete="off" placeholder="0" value="'+esc(form.amount)+'">';
+            h+='<label>Kategori</label><div class="chips">'+CATS[form.type].map(function(c){return '<button class="chip'+(form.cat===c?" on":"")+'" data-a="cat" data-v="'+c+'">'+c+'</button>';}).join("")+'</div>';
+            h+='<label for="f-note">Catatan (opsional)</label><input id="f-note" maxlength="60" placeholder="mis. nasi goreng" value="'+esc(form.note)+'">';
+            h+='<label for="f-date">Tanggal</label><input id="f-date" type="date" value="'+form.date+'">';
+            h+='<div class="err" id="err"></div><button class="save" data-a="save">Simpan</button></div>';
+            sheet.innerHTML=h;
+          }
+
+          document.addEventListener("input",function(e){
+            var el=e.target;
+            if(el.id==="f-amt"){var d=el.value.replace(/\D/g,"").slice(0,12);form.amount=d?Number(d).toLocaleString("id-ID"):"";el.value=form.amount;}
+            else if(el.id==="f-note")form.note=el.value;
+            else if(el.id==="f-date")form.date=el.value;
+          });
+
+          document.addEventListener("click",function(e){
+            var b=e.target.closest("[data-a]");
+            if(b){
+              var a=b.dataset.a;
+              if(a==="prev"||a==="next"){ym.m+=a==="next"?1:-1;if(ym.m<0){ym.m=11;ym.y--;}if(ym.m>11){ym.m=0;ym.y++;}sel=null;armed=null;render();}
+              else if(a==="add"){form={open:true,type:"out",cat:CATS.out[0],amount:"",note:"",date:today()};renderSheet();document.getElementById("f-amt").focus();}
+              else if(a==="close"){form.open=false;renderSheet();}
+              else if(a==="type"){form.type=b.dataset.v;form.cat=CATS[form.type][0];renderSheet();}
+              else if(a==="cat"){form.cat=b.dataset.v;renderSheet();}
+              else if(a==="save"){
+                var amt=parseInt(form.amount.replace(/\D/g,""),10);
+                if(!amt){document.getElementById("err").textContent="Isi jumlahnya dulu.";return;}
+                var date=form.date||today();
+                tx.push({id:Date.now(),type:form.type,amount:amt,cat:form.cat,note:form.note.trim(),date:date});
+                save();ym={y:+date.slice(0,4),m:+date.slice(5,7)-1};form.open=false;renderSheet();render();
+              }
+              else if(a==="del"){
+                var id=+b.dataset.id;
+                if(armed===id){tx=tx.filter(function(t){return t.id!==id;});save();sel=null;armed=null;}else armed=id;
+                render();
+              }
+              return;
+            }
+            var it=e.target.closest(".item");
+            if(it){var id2=+it.dataset.id;sel=sel===id2?null:id2;armed=null;render();}
+          });
+
+          load();render();
+          })();
+          </script>
+          </body>
+          </html>
+          ENDOFFILE
+          gradle assembleDebug --no-daemon
+
+      - name: Unggah APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ikky-Pengeluaran-APK
+          path: ikky/app/build/outputs/apk/debug/app-debug.apk
